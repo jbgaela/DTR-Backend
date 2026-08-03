@@ -1,0 +1,23 @@
+export const messages = Object.freeze({
+  profileRequired: "Employee name is required.",
+  periodNotFound: "Reporting period was not found.",
+  dailyRecordNotFound: "Daily record was not found.",
+  invalidDate: "Date must use MM/DD/YYYY format.",
+  invalidTime: "Time must be between 00:00 and 23:59.",
+  invalidPeriod: "The selected date is outside the reporting period.",
+  invalidPeriodRange: "The cutoff start date must be on or before the cutoff end date.",
+  regularHoursMinimum: "Regular hours must be at least 8 hours for a worked day.",
+  shiftSchedule: "7AM-4PM",
+  restDayLabel: "REST DAY",
+  leaveLabel: "LEAVE",
+  invalidHours: "Hour values must be zero or greater.",
+  exportFailed: "The workbook could not be generated.",
+  leaveNotFound: "Leave request was not found.",
+  databaseSchemaNotReady: "The database schema is not ready. Run the migration command before starting the application.",
+  serverError: "An unexpected server error occurred.",
+  invalidCredentials: "Invalid username or password.",
+  authenticationRequired: "Authentication is required.",
+  sessionExpired: "Your session has expired.",
+  adminSeedRequired: "ADMIN_USERNAME and ADMIN_PASSWORD are required to seed the administrator.",
+  duplicateResource: "The resource already exists."
+});

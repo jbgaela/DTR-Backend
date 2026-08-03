@@ -1,0 +1,19 @@
+import { messages } from "./constants/messages.js";
+
+export class AppError extends Error {
+  constructor(status, code, message, fields) {
+    super(message);
+    this.name = "AppError";
+    this.status = status;
+    this.code = code;
+    this.fields = fields;
+  }
+}
+
+export const invalidDateError = () => new AppError(400, "INVALID_DATE", messages.invalidDate);
+export const periodNotFoundError = () => new AppError(404, "PERIOD_NOT_FOUND", messages.periodNotFound);
+export const invalidPeriodError = () => new AppError(400, "INVALID_PERIOD", messages.invalidPeriod);
+export const invalidPeriodRangeError = () => new AppError(400, "INVALID_PERIOD_RANGE", messages.invalidPeriodRange);
+export const regularHoursMinimumError = () => new AppError(400, "REGULAR_HOURS_MINIMUM", messages.regularHoursMinimum);
+export const invalidCredentialsError = () => new AppError(401, "INVALID_CREDENTIALS", messages.invalidCredentials);
+export const authenticationRequiredError = () => new AppError(401, "AUTHENTICATION_REQUIRED", messages.authenticationRequired);

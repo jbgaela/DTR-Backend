@@ -1,0 +1,33 @@
+import { mongoModels } from "./db.js";
+import { calculateDailyHours } from "./domain/calculations.js";
+import { createDailyRecordModel } from "./models/dailyRecordModel.js";
+import { createHealthModel } from "./models/healthModel.js";
+import { createLeaveModel } from "./models/leaveModel.js";
+import { createPeriodModel } from "./models/periodModel.js";
+import { createProfileModel } from "./models/profileModel.js";
+import { createDailyRecordController } from "./controllers/dailyRecordController.js";
+import { createExportController } from "./controllers/exportController.js";
+import { createHealthController } from "./controllers/healthController.js";
+import { createLeaveController } from "./controllers/leaveController.js";
+import { createPeriodController } from "./controllers/periodController.js";
+import { createProfileController } from "./controllers/profileController.js";
+import { generateDtrWorkbook, generateTaskWorkbook, templateExists } from "./export/workbook.js";
+import { createDailyRecordService } from "./services/dailyRecordService.js";
+import { createExportService } from "./services/exportService.js";
+import { createHealthService } from "./services/healthService.js";
+import { createLeaveService } from "./services/leaveService.js";
+import { createPeriodService } from "./services/periodService.js";
+import { createProfileService } from "./services/profileService.js";
+
+export const createContainer = ({ database = mongoModels, templateChecker = templateExists, workbookGenerator = { dtr: generateDtrWorkbook, accomplishments: generateTaskWorkbook } } = {}) => {
+  const models = { profile: createProfileModel(database.profile), period: createPeriodModel(database.period), dailyRecord: createDailyRecordModel(database.period), leave: createLeaveModel(database.period), health: createHealthModel() };
+  const services = {};
+  services.profile = createProfileService({ profileModel: models.profile });
+  services.period = createPeriodService({ periodModel: models.period, profileModel: models.profile });
+  services.dailyRecord = createDailyRecordService({ periodService: services.period, profileModel: models.profile, dailyRecordModel: models.dailyRecord, calculator: calculateDailyHours });
+  services.leave = createLeaveService({ periodService: services.period, leaveModel: models.leave });
+  services.export = createExportService({ periodService: services.period, profileModel: models.profile, workbookGenerator });
+  services.health = createHealthService({ healthModel: models.health, templateChecker });
+  const controllers = { health: createHealthController({ healthService: services.health }), profile: createProfileController({ profileService: services.profile }), period: createPeriodController({ periodService: services.period }), dailyRecord: createDailyRecordController({ dailyRecordService: services.dailyRecord }), leave: createLeaveController({ leaveService: services.leave }), exportController: createExportController({ exportService: services.export }) };
+  return { models, services, controllers };
+};
