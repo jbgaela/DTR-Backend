@@ -20,14 +20,20 @@ export const profileSchema = z.object({
   timezone: z.string().min(1).max(64)
 });
 
-export const dailyRecordSchema = z.object({
+const dailyHoursFields = {
   dayType: z.enum(["WORKDAY", "REST_DAY", "HOLIDAY", "LEAVE", "ABSENT"]),
   clockInMinute: minute,
   clockOutMinute: minute,
   endsNextDay: z.boolean(),
   breakMinutes: z.number().int().min(0).max(720),
   calculationMode: z.enum(["AUTO", "OVERRIDE"]),
-  override: z.record(z.string(), z.number().min(0)).optional(),
+  override: z.record(z.string(), z.number().min(0)).optional()
+};
+
+export const dailyHoursPreviewSchema = z.object(dailyHoursFields);
+
+export const dailyRecordSchema = z.object({
+  ...dailyHoursFields,
   activity: z.string().max(160),
   accomplishmentType: z.string().max(80),
   accomplishmentStatus: z.string().max(80),

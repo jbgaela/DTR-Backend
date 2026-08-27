@@ -9,6 +9,7 @@ export const messages = Object.freeze({
   regularHoursMinimum: "Regular hours must be at least 8 hours for a worked day.",
   shiftSchedule: "7AM-4PM",
   restDayLabel: "REST DAY",
+  holidayLabel: "HOLIDAY",
   leaveLabel: "LEAVE",
   invalidHours: "Hour values must be zero or greater.",
   exportFailed: "The workbook could not be generated.",

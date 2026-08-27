@@ -11,6 +11,7 @@ export const createApiRouter = ({ health, profile, period, dailyRecord, leave, e
   router.use(requireAuth);
   router.get("/profile", asyncHandler(profile.get));
   router.put("/profile", asyncHandler(profile.save));
+  router.post("/daily-hours/preview", asyncHandler(dailyRecord.preview));
   router.get("/periods/current", asyncHandler(period.current));
   router.get("/periods/:id", asyncHandler(period.get));
   router.put("/periods/:id/days", asyncHandler(dailyRecord.save));

@@ -10,7 +10,8 @@ import { isOvertimeRecord } from "../domain/calculations.js";
 const defaultTemplateDirectory = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../templates");
 const templatePath = (name) => path.resolve(process.env.TEMPLATE_DIR || defaultTemplateDirectory, name);
 const dateText = (date) => formatDateOnly(date);
-const timeText = (minutes) => minutes === null || minutes === undefined ? "" : `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+const isBlankClock = (value) => value === null || value === undefined || (typeof value === "string" && value.trim() === "");
+const timeText = (minutes) => isBlankClock(minutes) ? "" : `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
 const wholeHours = (minutes) => Math.floor(Number(minutes || 0) / 60);
 const hoursValue = (minutes) => {
   const hours = wholeHours(minutes);
@@ -95,7 +96,7 @@ const mergeCoordinates = (merge) => {
   return { top: start.row, bottom: end.row, left: start.column, right: end.column };
 };
 
-const unmergeRestDayRows = (sheet, startRow, endRow) => {
+const unmergeLabeledRows = (sheet, startRow, endRow) => {
   const merges = [...(sheet.model.merges || [])];
   merges.filter((merge) => {
     const coordinates = mergeCoordinates(merge);
@@ -107,13 +108,12 @@ const unmergeRestDayRows = (sheet, startRow, endRow) => {
   }).forEach((merge) => sheet.unMergeCells(merge));
 };
 
-const mergeRestDayRuns = (sheet, rows) => {
+const mergeLabeledRuns = (sheet, rows) => {
   if (!rows.length) return;
   let startRow = rows[0];
   let previousRow = rows[0];
   const mergeRun = (runStart, runEnd) => {
-    if (runStart === runEnd) return;
-    unmergeRestDayRows(sheet, runStart, runEnd);
+    unmergeLabeledRows(sheet, runStart, runEnd);
     sheet.mergeCells(`C${runStart}:P${runEnd}`);
   };
   rows.slice(1).forEach((row) => {
@@ -137,6 +137,7 @@ const populateDtrSheet = (sheet, period, profile) => {
   const records = recordMap(period);
   const totals = { regularHours: 0, regularOtHours: 0, nightDiffOtHours: 0, restDayHours: 0, restDayOtHours: 0, holidayHours: 0 };
   const blankRestDayRows = [];
+  const blankHolidayRows = [];
   listDates(period.startDate, period.endDate).forEach((date, index) => {
     const row = 7 + index;
     const key = dateText(date);
@@ -144,12 +145,16 @@ const populateDtrSheet = (sheet, period, profile) => {
     setDateValue(sheet, `A${row}`, date);
     if (!record) return;
     const timeIn = timeText(record.clockInMinute);
+    const hasNoTime = isBlankClock(record.clockInMinute) && isBlankClock(record.clockOutMinute);
     if (record.dayType === "REST_DAY") {
       setValue(sheet, `C${row}`, timeIn || messages.restDayLabel);
-      if ((record.clockInMinute === null || record.clockInMinute === undefined) && (record.clockOutMinute === null || record.clockOutMinute === undefined)) blankRestDayRows.push(row);
+      if (hasNoTime) blankRestDayRows.push(row);
     }
     else if (record.dayType === "LEAVE") setValue(sheet, `C${row}`, messages.leaveLabel);
-    else if (record.dayType === "HOLIDAY") setValue(sheet, `M${row}`, hoursValue(record.holidayMinutes));
+    else if (record.dayType === "HOLIDAY") {
+      setValue(sheet, `C${row}`, hasNoTime ? messages.holidayLabel : timeIn);
+      if (hasNoTime) blankHolidayRows.push(row);
+    }
     else setValue(sheet, `C${row}`, timeIn);
     setValue(sheet, `F${row}`, timeText(record.clockOutMinute));
     setValue(sheet, `G${row}`, hoursValue(record.regularMinutes));
@@ -158,7 +163,7 @@ const populateDtrSheet = (sheet, period, profile) => {
     setValue(sheet, `K${row}`, hoursValue(record.restDayMinutes));
     setValue(sheet, `L${row}`, hoursValue(record.restDayOtMinutes));
     setValue(sheet, `M${row}`, hoursValue(record.holidayMinutes));
-    setValue(sheet, `N${row}`, record.dayType === "REST_DAY" ? "" : messages.shiftSchedule);
+    setValue(sheet, `N${row}`, record.dayType === "REST_DAY" || record.dayType === "HOLIDAY" ? "" : messages.shiftSchedule);
     totals.regularHours += wholeHours(record.regularMinutes);
     totals.regularOtHours += wholeHours(record.regularOtMinutes);
     totals.nightDiffOtHours += wholeHours(record.nightDiffOtMinutes);
@@ -166,7 +171,8 @@ const populateDtrSheet = (sheet, period, profile) => {
     totals.restDayOtHours += wholeHours(record.restDayOtMinutes);
     totals.holidayHours += wholeHours(record.holidayMinutes);
   });
-  mergeRestDayRuns(sheet, blankRestDayRows);
+  mergeLabeledRuns(sheet, blankRestDayRows);
+  mergeLabeledRuns(sheet, blankHolidayRows);
   setValue(sheet, "G23", totals.regularHours || "");
   setValue(sheet, "I23", totals.regularOtHours || "");
   setValue(sheet, "J23", totals.nightDiffOtHours || "");

@@ -33,7 +33,15 @@ export const formatPeriodLabel = (start, end) => {
 
 export const formatFilenameDate = (value) => formatDateOnly(value).replaceAll("/", "-");
 
-export const todayInTimezone = (timezone) => new Intl.DateTimeFormat("en-US", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+export const todayInTimezone = (timezone, value = new Date()) => new Intl.DateTimeFormat("en-US", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit" }).format(value);
+
+export const semiMonthlyRangeForDate = (date) => {
+  if (!(date instanceof Date) || Number.isNaN(date.getTime())) throw new Error("INVALID_DATE");
+  const year = date.getUTCFullYear();
+  const month = date.getUTCMonth();
+  if (date.getUTCDate() <= 15) return { startDate: new Date(Date.UTC(year, month, 1)), endDate: new Date(Date.UTC(year, month, 15)) };
+  return { startDate: new Date(Date.UTC(year, month, 16)), endDate: new Date(Date.UTC(year, month + 1, 0)) };
+};
 
 export const addDays = (date, amount) => {
   const result = new Date(date.getTime());

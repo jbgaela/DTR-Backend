@@ -20,10 +20,10 @@ import { createPeriodService } from "./services/periodService.js";
 import { createProfileService } from "./services/profileService.js";
 
 export const createContainer = ({ database = mongoModels, templateChecker = templateExists, workbookGenerator = { dtr: generateDtrWorkbook, accomplishments: generateTaskWorkbook } } = {}) => {
-  const models = { profile: createProfileModel(database.profile), period: createPeriodModel(database.period), dailyRecord: createDailyRecordModel(database.period), leave: createLeaveModel(database.period), health: createHealthModel() };
+  const models = { profile: createProfileModel(database.profile), period: createPeriodModel(database.period), dailyRecord: createDailyRecordModel(database.dailyRecord, database.period), leave: createLeaveModel(database.period), health: createHealthModel() };
   const services = {};
   services.profile = createProfileService({ profileModel: models.profile });
-  services.period = createPeriodService({ periodModel: models.period, profileModel: models.profile });
+  services.period = createPeriodService({ periodModel: models.period, profileModel: models.profile, dailyRecordModel: models.dailyRecord });
   services.dailyRecord = createDailyRecordService({ periodService: services.period, profileModel: models.profile, dailyRecordModel: models.dailyRecord, calculator: calculateDailyHours });
   services.leave = createLeaveService({ periodService: services.period, leaveModel: models.leave });
   services.export = createExportService({ periodService: services.period, profileModel: models.profile, workbookGenerator });
