@@ -238,8 +238,7 @@ const createTaskSheet = (sourceSheet, blockCount) => {
   return { workbook, sheet };
 };
 
-const populateTaskSheet = (sheet, period) => {
-  const records = period.dailyRecords.filter((record) => record.activity || (record.tasks || []).length > 0 || record.accomplishmentType || record.accomplishmentStatus || record.hoursSpentMinutes || record.remarks).sort((a, b) => a.workDate - b.workDate);
+const populateTaskSheet = (sheet, records) => {
   const lastRow = Math.max(2, 3 + records.length * 6 - 1);
   for (let row = 3; row <= lastRow; row += 1) {
     for (let column = 1; column <= 7; column += 1) sheet.getCell(row, column).value = null;
@@ -282,9 +281,12 @@ export const generateTaskWorkbook = async (period) => {
   const templateWorkbook = new ExcelJS.Workbook();
   await templateWorkbook.xlsx.readFile(templatePath("tasks-template.xlsx"));
   const sourceSheet = templateWorkbook.getWorksheet("Tasks") || templateWorkbook.worksheets[0];
-  const records = period.dailyRecords.filter((record) => record.activity || (record.tasks || []).length > 0 || record.accomplishmentType || record.accomplishmentStatus || record.hoursSpentMinutes || record.remarks).sort((a, b) => a.workDate - b.workDate);
+  const records = period.dailyRecords.filter((record) => {
+    if (record.dayType === "REST_DAY" && !taskText(record).trim()) return false;
+    return record.activity || (record.tasks || []).length > 0 || record.accomplishmentType || record.accomplishmentStatus || record.hoursSpentMinutes || record.remarks;
+  }).sort((a, b) => a.workDate - b.workDate);
   const { workbook, sheet } = createTaskSheet(sourceSheet, Math.max(records.length, 1));
-  populateTaskSheet(sheet, period);
+  populateTaskSheet(sheet, records);
   resetSheetView(sheet);
   fitSheetToPage(sheet);
   setWorkbookTextColor(workbook);

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import ExcelJS from "exceljs";
-import { generateDtrWorkbook } from "../src/export/workbook.js";
+import { generateDtrWorkbook, generateTaskWorkbook } from "../src/export/workbook.js";
 
 const profile = { employeeName: "Test Employee", employeeId: "E-1", projectAssignment: "Project", validatorName: "Validator" };
 const record = (workDate, dayType, values = {}) => ({
@@ -64,4 +64,47 @@ test("exports legacy blank-string Holiday clocks as a labeled band", async () =>
   assert.equal(sheet.getCell("C7").value, "HOLIDAY");
   assert.equal(sheet.getCell("N7").value, "HOLIDAY");
   assert.ok(sheet.model.merges.includes("C7:P7"));
+});
+
+test("task exports omit rest days without task text and keep remaining date blocks contiguous", async () => {
+  const buffer = await generateTaskWorkbook({
+    dailyRecords: [
+      record("2026-08-04", "WORKDAY", { activity: "API Development" }),
+      record("2026-08-03", "REST_DAY", { activity: "API Development", tasks: [{ text: "Completed maintenance" }] }),
+      record("2026-08-02", "REST_DAY", { activity: "API Development", tasks: [{ text: "  " }, { text: "" }] }),
+      record("2026-08-01", "REST_DAY", {
+        activity: "API Development", accomplishmentType: "Development", accomplishmentStatus: "Completed",
+        hoursSpentMinutes: 480, remarks: "No tasks entered", clockInMinute: 420, clockOutMinute: 960
+      }),
+      record("2026-08-05", "REST_DAY", { tasks: [] })
+    ]
+  });
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(buffer);
+  const sheet = workbook.getWorksheet("Tasks");
+  const dates = [];
+  sheet.getColumn(1).eachCell((cell) => {
+    if (cell.value instanceof Date && cell.address === cell.master.address) dates.push(cell.value.toISOString().slice(0, 10));
+  });
+
+  assert.deepEqual(dates, ["2026-08-03", "2026-08-04"]);
+  assert.equal(sheet.getCell("C3").value, "Completed maintenance");
+  assert.equal(sheet.getCell("B9").value, "API Development");
+  assert.ok(sheet.model.merges.includes("A3:A8"));
+  assert.ok(sheet.model.merges.includes("A9:A14"));
+  assert.equal(sheet.rowCount, 14);
+});
+
+test("task exports with only rest days without tasks contain no date entries", async () => {
+  const buffer = await generateTaskWorkbook({
+    dailyRecords: [record("2026-08-01", "REST_DAY", { activity: "API Development" })]
+  });
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(buffer);
+  const sheet = workbook.getWorksheet("Tasks");
+
+  sheet.eachRow((row) => row.eachCell((cell) => assert.equal(cell.value instanceof Date, false)));
+  assert.equal(sheet.getCell("A3").value, null);
+  assert.equal(sheet.getCell("B3").value, null);
+  assert.equal(sheet.getCell("C3").value, null);
 });
