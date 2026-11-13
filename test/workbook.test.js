@@ -108,3 +108,45 @@ test("task exports with only rest days without tasks contain no date entries", a
   assert.equal(sheet.getCell("B3").value, null);
   assert.equal(sheet.getCell("C3").value, null);
 });
+
+test("DTR export labels unentered non-working holidays with the generic holiday band", async () => {
+  const buffer = await generateDtrWorkbook({
+    startDate: new Date("2026-11-01T00:00:00.000Z"),
+    endDate: new Date("2026-11-15T00:00:00.000Z"),
+    dailyRecords: [],
+    holidayCalendar: {
+      holidays: [
+        { date: "11/01/2026", name: "All Saints' Day", classification: "SPECIAL_NON_WORKING", isNonWorking: true },
+        { date: "11/02/2026", name: "All Souls' Day", classification: "SPECIAL_NON_WORKING", isNonWorking: true }
+      ]
+    }
+  }, profile);
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(buffer);
+  const sheet = workbook.getWorksheet("DTR");
+
+  assert.equal(sheet.getCell("C7").value, "HOLIDAY");
+  assert.ok(sheet.model.merges.includes("C7:P8"));
+  assert.equal(sheet.getCell("C13").value, "REST DAY");
+  assert.ok(sheet.model.merges.includes("C13:P14"));
+  assert.ok(sheet.model.merges.includes("C20:P21"));
+});
+
+test("accomplishments export omits taskless holidays and keeps worked holidays with tasks", async () => {
+  const buffer = await generateTaskWorkbook({
+    dailyRecords: [
+      record("2026-11-01", "HOLIDAY", { activity: "API Development" }),
+      record("2026-11-02", "HOLIDAY", { activity: "API Development", tasks: [{ text: "Completed a synthetic holiday task" }] })
+    ]
+  });
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(buffer);
+  const sheet = workbook.getWorksheet("Tasks");
+  const exportedDates = [];
+  sheet.getColumn(1).eachCell((cell) => {
+    if (cell.value instanceof Date && cell.address === cell.master.address) exportedDates.push(cell.value.toISOString().slice(0, 10));
+  });
+
+  assert.deepEqual(exportedDates, ["2026-11-02"]);
+  assert.equal(sheet.getCell("C3").value, "Completed a synthetic holiday task");
+});

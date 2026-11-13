@@ -15,5 +15,6 @@ export const periodNotFoundError = () => new AppError(404, "PERIOD_NOT_FOUND", m
 export const invalidPeriodError = () => new AppError(400, "INVALID_PERIOD", messages.invalidPeriod);
 export const invalidPeriodRangeError = () => new AppError(400, "INVALID_PERIOD_RANGE", messages.invalidPeriodRange);
 export const regularHoursMinimumError = () => new AppError(400, "REGULAR_HOURS_MINIMUM", messages.regularHoursMinimum);
+export const holidayWorkdayConfirmationRequiredError = (calendarVersion, holidays) => new AppError(409, "HOLIDAY_WORKDAY_CONFIRMATION_REQUIRED", messages.holidayWorkdayConfirmationRequired, { calendarVersion, holidays });
 export const invalidCredentialsError = () => new AppError(401, "INVALID_CREDENTIALS", messages.invalidCredentials);
 export const authenticationRequiredError = () => new AppError(401, "AUTHENTICATION_REQUIRED", messages.authenticationRequired);

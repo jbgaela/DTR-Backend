@@ -20,6 +20,7 @@ const hoursValue = (minutes) => {
 const periodText = (period) => formatPeriodLabel(period.startDate, period.endDate);
 const taskText = (record) => (record.tasks || []).map((task) => task.text).filter(Boolean).join("\n");
 const recordMap = (period) => new Map(period.dailyRecords.map((record) => [dateText(record.workDate), record]));
+const holidayMap = (period) => new Map((period.holidayCalendar?.holidays || []).filter((holiday) => holiday.isNonWorking).map((holiday) => [holiday.date, holiday]));
 
 const setValue = (sheet, address, value) => { sheet.getCell(address).value = value ?? ""; };
 const setDateValue = (sheet, address, value, numberFormat = "mm/dd/yyyy") => { const cell = sheet.getCell(address); cell.value = value; cell.numFmt = numberFormat; };
@@ -135,6 +136,7 @@ const populateDtrSheet = (sheet, period, profile) => {
   setValue(sheet, "N5", messages.shiftSchedule);
   setValue(sheet, "A26", profile.employeeName);
   const records = recordMap(period);
+  const holidays = holidayMap(period);
   const totals = { regularHours: 0, regularOtHours: 0, nightDiffOtHours: 0, restDayHours: 0, restDayOtHours: 0, holidayHours: 0 };
   const blankRestDayRows = [];
   const blankHolidayRows = [];
@@ -143,7 +145,16 @@ const populateDtrSheet = (sheet, period, profile) => {
     const key = dateText(date);
     const record = records.get(key);
     setDateValue(sheet, `A${row}`, date);
-    if (!record) return;
+    if (!record) {
+      if (holidays.has(key)) {
+        setValue(sheet, `C${row}`, messages.holidayLabel);
+        blankHolidayRows.push(row);
+      } else if (date.getUTCDay() === 0 || date.getUTCDay() === 6) {
+        setValue(sheet, `C${row}`, messages.restDayLabel);
+        blankRestDayRows.push(row);
+      }
+      return;
+    }
     const timeIn = timeText(record.clockInMinute);
     const hasNoTime = isBlankClock(record.clockInMinute) && isBlankClock(record.clockOutMinute);
     if (record.dayType === "REST_DAY") {
@@ -282,7 +293,7 @@ export const generateTaskWorkbook = async (period) => {
   await templateWorkbook.xlsx.readFile(templatePath("tasks-template.xlsx"));
   const sourceSheet = templateWorkbook.getWorksheet("Tasks") || templateWorkbook.worksheets[0];
   const records = period.dailyRecords.filter((record) => {
-    if (record.dayType === "REST_DAY" && !taskText(record).trim()) return false;
+    if ((record.dayType === "REST_DAY" || record.dayType === "HOLIDAY") && !taskText(record).trim()) return false;
     return record.activity || (record.tasks || []).length > 0 || record.accomplishmentType || record.accomplishmentStatus || record.hoursSpentMinutes || record.remarks;
   }).sort((a, b) => a.workDate - b.workDate);
   const { workbook, sheet } = createTaskSheet(sourceSheet, Math.max(records.length, 1));

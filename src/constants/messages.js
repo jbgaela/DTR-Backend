@@ -7,6 +7,7 @@ export const messages = Object.freeze({
   invalidPeriod: "The selected date is outside the reporting period.",
   invalidPeriodRange: "The cutoff start date must be on or before the cutoff end date.",
   regularHoursMinimum: "Regular hours must be at least 8 hours for a worked day.",
+  holidayWorkdayConfirmationRequired: "This date is a Philippine holiday. Confirm that work was performed before saving it as a workday.",
   shiftSchedule: "7AM-4PM",
   restDayLabel: "REST DAY",
   holidayLabel: "HOLIDAY",

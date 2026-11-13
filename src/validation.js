@@ -39,6 +39,7 @@ export const dailyRecordSchema = z.object({
   accomplishmentStatus: z.string().max(80),
   hoursSpentMinutes: z.number().int().min(0).max(1440),
   remarks: z.string().max(10000),
+  holidayAcknowledgement: z.object({ date, calendarVersion: z.string().min(1).max(120) }).optional(),
   tasks: z.array(z.string().trim().min(1).max(2000)).max(100)
 });
 

@@ -2,8 +2,8 @@ import { parseDateOnly, semiMonthlyRangeForDate, todayInTimezone } from "../doma
 import { invalidPeriodRangeError, periodNotFoundError } from "../errors.js";
 import { serializePeriod, serializeProfile } from "../models/serializers.js";
 
-export const createPeriodService = ({ periodModel, profileModel, dailyRecordModel, now = () => new Date() }) => {
-  const withDailyRecords = async (period) => ({ ...period, dailyRecords: await dailyRecordModel.listByRange(period.startDate, period.endDate) });
+export const createPeriodService = ({ periodModel, profileModel, dailyRecordModel, holidayService, now = () => new Date() }) => {
+  const withDailyRecords = async (period) => ({ ...period, dailyRecords: await dailyRecordModel.listByRange(period.startDate, period.endDate), holidayCalendar: holidayService?.getCalendar(period.startDate, period.endDate) });
   return {
   current: async ({ startDate, endDate } = {}) => {
     const profile = await profileModel.ensure();
@@ -14,13 +14,15 @@ export const createPeriodService = ({ periodModel, profileModel, dailyRecordMode
     const periodEnd = endDate || defaultRange.endDate;
     if (periodStart > periodEnd) throw invalidPeriodRangeError();
     const period = await periodModel.ensureByRange(periodStart, periodEnd);
-    return { period: serializePeriod(await withDailyRecords(period)), profile: serializeProfile(profile) };
+    const completePeriod = await withDailyRecords(period);
+    return { period: serializePeriod(completePeriod), profile: serializeProfile(profile), holidayCalendar: completePeriod.holidayCalendar };
   },
   get: async (id) => {
     const period = await periodModel.findById(id);
     if (!period) throw periodNotFoundError();
     const profile = await profileModel.ensure();
-    return { period: serializePeriod(await withDailyRecords(period)), profile: serializeProfile(profile) };
+    const completePeriod = await withDailyRecords(period);
+    return { period: serializePeriod(completePeriod), profile: serializeProfile(profile), holidayCalendar: completePeriod.holidayCalendar };
   },
   find: async (id) => {
     const period = await periodModel.findById(id);
