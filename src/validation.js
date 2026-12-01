@@ -30,7 +30,10 @@ const dailyHoursFields = {
   override: z.record(z.string(), z.number().min(0)).optional()
 };
 
-export const dailyHoursPreviewSchema = z.object(dailyHoursFields);
+export const dailyHoursPreviewSchema = z.object({
+  ...dailyHoursFields,
+  hasTasks: z.boolean().optional()
+});
 
 export const dailyRecordSchema = z.object({
   ...dailyHoursFields,

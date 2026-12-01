@@ -1,10 +1,15 @@
 import { formatDateOnly } from "../domain/date.js";
 import { payrollRules } from "../constants/payroll.js";
-import { holidayWorkdayConfirmationRequiredError, invalidPeriodError, regularHoursMinimumError } from "../errors.js";
+import { hasClockValue, hasStoredHours, hasTaskText, isBlankClock, zeroHourBuckets } from "../domain/dailyRecords.js";
+import { holidayTasksRequiredError, holidayTimesRequiredError, holidayWorkdayConfirmationRequiredError, invalidPeriodError, regularHoursMinimumError } from "../errors.js";
 import { serializeDailyRecord } from "../models/serializers.js";
 
 export const createDailyRecordService = ({ periodService, profileModel, dailyRecordModel, calculator, holidayService, enforcementMode = "warn" }) => ({
-  preview: async (data) => calculator(data, await profileModel.ensure()),
+  preview: async (data) => {
+    const hours = calculator(data, await profileModel.ensure());
+    if (data.dayType === "HOLIDAY" && data.hasTasks === false) return { ...zeroHourBuckets };
+    return hours;
+  },
   save: async ({ periodId, workDate, data }) => {
     const period = await periodService.find(periodId);
     if (workDate < period.startDate || workDate > period.endDate) throw invalidPeriodError();
@@ -18,6 +23,16 @@ export const createDailyRecordService = ({ periodService, profileModel, dailyRec
       const calendar = period.holidayCalendar ?? holidayService.getCalendar(workDate, workDate);
       const acknowledged = holidayAcknowledgement?.date === date && holidayAcknowledgement.calendarVersion === calendar.version;
       if (!acknowledged) throw holidayWorkdayConfirmationRequiredError(calendar.version, [holiday]);
+    }
+    if (data.dayType === "HOLIDAY") {
+      if (!hasTaskText({ tasks })) {
+        if (hasClockValue(data) || hasStoredHours(hours)) throw holidayTasksRequiredError();
+      } else if (isBlankClock(data.clockInMinute) || isBlankClock(data.clockOutMinute)) {
+        throw holidayTimesRequiredError({
+          clockInMissing: isBlankClock(data.clockInMinute),
+          clockOutMissing: isBlankClock(data.clockOutMinute)
+        });
+      }
     }
     const record = await dailyRecordModel.save({ workDate, recordData, hours, tasks });
     return serializeDailyRecord(record);

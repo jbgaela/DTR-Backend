@@ -10,6 +10,15 @@ const period = {
   endDate: new Date("2026-11-15T00:00:00.000Z"),
   holidayCalendar: holidayService.getCalendar("11/01/2026", "11/15/2026")
 };
+const zeroHours = {
+  regularMinutes: 0,
+  nightDiffMinutes: 0,
+  regularOtMinutes: 0,
+  nightDiffOtMinutes: 0,
+  restDayMinutes: 0,
+  restDayOtMinutes: 0,
+  holidayMinutes: 0
+};
 const data = {
   dayType: "WORKDAY",
   clockInMinute: null,
@@ -24,7 +33,8 @@ const data = {
   remarks: "",
   tasks: []
 };
-const service = () => createDailyRecordService({
+const holidayData = (overrides = {}) => ({ ...data, dayType: "HOLIDAY", ...overrides });
+const service = ({ calculator = () => zeroHours } = {}) => createDailyRecordService({
   periodService: { find: async () => period },
   profileModel: { ensure: async () => ({}) },
   dailyRecordModel: {
@@ -36,15 +46,7 @@ const service = () => createDailyRecordService({
       tasks: tasks.map((text, position) => ({ id: "task-" + position, position, text }))
     })
   },
-  calculator: () => ({
-    regularMinutes: 0,
-    nightDiffMinutes: 0,
-    regularOtMinutes: 0,
-    nightDiffOtMinutes: 0,
-    restDayMinutes: 0,
-    restDayOtMinutes: 0,
-    holidayMinutes: 0
-  }),
+  calculator,
   holidayService,
   enforcementMode: "enforce"
 });
@@ -74,4 +76,73 @@ test("accepts a holiday workday only with a matching acknowledgement", async () 
 
   assert.equal(saved.dayType, "WORKDAY");
   assert.equal(saved.workDate, "11/01/2026");
+});
+
+test("rejects a taskless holiday with clock times", async () => {
+  await assert.rejects(
+    () => service().save({ periodId: "synthetic", workDate, data: holidayData({ clockInMinute: 420, clockOutMinute: 960 }) }),
+    (error) => {
+      assert.equal(error.code, "HOLIDAY_TASKS_REQUIRED");
+      assert.equal(error.status, 400);
+      assert.ok(error.fields.tasks);
+      return true;
+    }
+  );
+});
+
+test("rejects a taskless holiday with nonzero hours and no times", async () => {
+  await assert.rejects(
+    () => service({ calculator: () => ({ ...zeroHours, holidayMinutes: 480 }) }).save({ periodId: "synthetic", workDate, data: holidayData() }),
+    (error) => {
+      assert.equal(error.code, "HOLIDAY_TASKS_REQUIRED");
+      assert.equal(error.status, 400);
+      return true;
+    }
+  );
+});
+
+test("accepts a taskless holiday with no times and zero hours", async () => {
+  const saved = await service().save({ periodId: "synthetic", workDate, data: holidayData() });
+
+  assert.equal(saved.dayType, "HOLIDAY");
+  assert.equal(saved.holidayMinutes, 0);
+  assert.equal(saved.holidayNeedsReview, false);
+});
+
+test("rejects a holiday with tasks but a missing time", async () => {
+  await assert.rejects(
+    () => service().save({ periodId: "synthetic", workDate, data: holidayData({ clockInMinute: 420, clockOutMinute: null, tasks: ["Worked the holiday"] }) }),
+    (error) => {
+      assert.equal(error.code, "HOLIDAY_TIMES_REQUIRED");
+      assert.equal(error.status, 400);
+      assert.ok(error.fields.clockOutMinute);
+      assert.equal(error.fields.clockInMinute, undefined);
+      return true;
+    }
+  );
+});
+
+test("rejects a holiday with tasks but a missing time in", async () => {
+  await assert.rejects(
+    () => service().save({ periodId: "synthetic", workDate, data: holidayData({ clockInMinute: null, clockOutMinute: 960, tasks: ["Worked the holiday"] }) }),
+    (error) => {
+      assert.equal(error.code, "HOLIDAY_TIMES_REQUIRED");
+      assert.ok(error.fields.clockInMinute);
+      assert.equal(error.fields.clockOutMinute, undefined);
+      return true;
+    }
+  );
+});
+
+test("accepts a holiday with tasks and both times", async () => {
+  const saved = await service({ calculator: () => ({ ...zeroHours, holidayMinutes: 480 }) }).save({
+    periodId: "synthetic",
+    workDate,
+    data: holidayData({ clockInMinute: 420, clockOutMinute: 960, tasks: ["Worked the holiday"] })
+  });
+
+  assert.equal(saved.dayType, "HOLIDAY");
+  assert.equal(saved.holidayMinutes, 480);
+  assert.equal(saved.tasks[0].text, "Worked the holiday");
+  assert.equal(saved.holidayNeedsReview, false);
 });

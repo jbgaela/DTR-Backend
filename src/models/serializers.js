@@ -1,13 +1,19 @@
 import { formatDateOnly } from "../domain/date.js";
+import { holidayNeedsReview, normalizeHolidayHours } from "../domain/dailyRecords.js";
 
 const plain = (value) => value?.toObject ? value.toObject() : value;
 export const serializeProfile = (profile) => { const value = plain(profile); const { _id, ...rest } = value; return { ...rest, createdAt: value.createdAt?.toISOString?.() || new Date().toISOString(), updatedAt: value.updatedAt?.toISOString?.() || new Date().toISOString() }; };
 
-export const serializeDailyRecord = (record) => ({
-  ...plain(record), id: record.id || record._id,
-  workDate: formatDateOnly(record.workDate),
-  tasks: record.tasks?.map((task) => ({ id: task.id || task._id, position: task.position, text: task.text })) || []
-});
+export const serializeDailyRecord = (record) => {
+  const raw = plain(record);
+  return {
+    ...normalizeHolidayHours(raw),
+    id: record.id || record._id,
+    workDate: formatDateOnly(record.workDate),
+    holidayNeedsReview: holidayNeedsReview(raw),
+    tasks: record.tasks?.map((task) => ({ id: task.id || task._id, position: task.position, text: task.text })) || []
+  };
+};
 
 export const serializeLeave = (leave) => ({
   ...plain(leave), id: leave.id || leave._id,

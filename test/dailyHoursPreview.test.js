@@ -28,6 +28,49 @@ test("preview calculates without loading a period or persisting a record", async
   assert.equal(persisted, false);
 });
 
+test("preview returns zero for a taskless holiday even when the calculator returns hours", async () => {
+  const service = createDailyRecordService({
+    periodService: { find: async () => { throw new Error("period should not be loaded"); } },
+    profileModel: { ensure: async () => profile },
+    dailyRecordModel: { save: async () => { throw new Error("preview should not persist"); } },
+    calculator: () => ({ ...hours, holidayMinutes: 480 })
+  });
+
+  assert.deepEqual(await service.preview({ ...input, dayType: "HOLIDAY", hasTasks: false }), {
+    regularMinutes: 0,
+    nightDiffMinutes: 0,
+    regularOtMinutes: 0,
+    nightDiffOtMinutes: 0,
+    restDayMinutes: 0,
+    restDayOtMinutes: 0,
+    holidayMinutes: 0
+  });
+});
+
+test("preview keeps the calculator result for a holiday with tasks", async () => {
+  const calculated = { ...hours, holidayMinutes: 480 };
+  const service = createDailyRecordService({
+    periodService: { find: async () => { throw new Error("period should not be loaded"); } },
+    profileModel: { ensure: async () => profile },
+    dailyRecordModel: { save: async () => { throw new Error("preview should not persist"); } },
+    calculator: () => calculated
+  });
+
+  assert.deepEqual(await service.preview({ ...input, dayType: "HOLIDAY", hasTasks: true }), calculated);
+});
+
+test("preview without hasTasks preserves the previous behavior", async () => {
+  const calculated = { ...hours, holidayMinutes: 480 };
+  const service = createDailyRecordService({
+    periodService: { find: async () => { throw new Error("period should not be loaded"); } },
+    profileModel: { ensure: async () => profile },
+    dailyRecordModel: { save: async () => { throw new Error("preview should not persist"); } },
+    calculator: () => calculated
+  });
+
+  assert.deepEqual(await service.preview({ ...input, dayType: "HOLIDAY" }), calculated);
+});
+
 test("preview controller validates the attendance-only body", async () => {
   let responseBody;
   const controller = createDailyRecordController({ dailyRecordService: { preview: async (value) => ({ ...hours, received: value }) } });

@@ -6,11 +6,11 @@ import { messages } from "../constants/messages.js";
 import { payrollRules } from "../constants/payroll.js";
 import { formatDateOnly, formatPeriodLabel, listDates, parseDateOnly } from "../domain/date.js";
 import { isOvertimeRecord } from "../domain/calculations.js";
+import { hasStoredHours, hasTaskText, isBlankClock, isTasklessHoliday, isWorkedHoliday, taskText } from "../domain/dailyRecords.js";
 
 const defaultTemplateDirectory = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../templates");
 const templatePath = (name) => path.resolve(process.env.TEMPLATE_DIR || defaultTemplateDirectory, name);
 const dateText = (date) => formatDateOnly(date);
-const isBlankClock = (value) => value === null || value === undefined || (typeof value === "string" && value.trim() === "");
 const timeText = (minutes) => isBlankClock(minutes) ? "" : `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
 const wholeHours = (minutes) => Math.floor(Number(minutes || 0) / 60);
 const hoursValue = (minutes) => {
@@ -18,7 +18,9 @@ const hoursValue = (minutes) => {
   return hours > 0 ? hours : "";
 };
 const periodText = (period) => formatPeriodLabel(period.startDate, period.endDate);
-const taskText = (record) => (record.tasks || []).map((task) => task.text).filter(Boolean).join("\n");
+const clearRowDetail = (sheet, row) => {
+  for (let column = 4; column <= 16; column += 1) sheet.getCell(row, column).value = "";
+};
 const recordMap = (period) => new Map(period.dailyRecords.map((record) => [dateText(record.workDate), record]));
 const holidayMap = (period) => new Map((period.holidayCalendar?.holidays || []).filter((holiday) => holiday.isNonWorking).map((holiday) => [holiday.date, holiday]));
 
@@ -157,14 +159,27 @@ const populateDtrSheet = (sheet, period, profile) => {
     }
     const timeIn = timeText(record.clockInMinute);
     const hasNoTime = isBlankClock(record.clockInMinute) && isBlankClock(record.clockOutMinute);
+    if (isTasklessHoliday(record)) {
+      unmergeLabeledRows(sheet, row, row);
+      setValue(sheet, `C${row}`, messages.holidayLabel);
+      blankHolidayRows.push(row);
+      clearRowDetail(sheet, row);
+      return;
+    }
+    if (isWorkedHoliday(record) && hasNoTime && !hasStoredHours(record)) {
+      unmergeLabeledRows(sheet, row, row);
+      setValue(sheet, `C${row}`, messages.holidayLabel);
+      blankHolidayRows.push(row);
+      clearRowDetail(sheet, row);
+      return;
+    }
     if (record.dayType === "REST_DAY") {
       setValue(sheet, `C${row}`, timeIn || messages.restDayLabel);
       if (hasNoTime) blankRestDayRows.push(row);
     }
     else if (record.dayType === "LEAVE") setValue(sheet, `C${row}`, messages.leaveLabel);
     else if (record.dayType === "HOLIDAY") {
-      setValue(sheet, `C${row}`, hasNoTime ? messages.holidayLabel : timeIn);
-      if (hasNoTime) blankHolidayRows.push(row);
+      setValue(sheet, `C${row}`, timeIn);
     }
     else setValue(sheet, `C${row}`, timeIn);
     setValue(sheet, `F${row}`, timeText(record.clockOutMinute));
@@ -212,7 +227,7 @@ const populateOtSheet = (sheet, period, profile) => {
   setValue(sheet, "I9", profile.employeeName);
   setValue(sheet, "E10", periodText(period));
   setValue(sheet, "E27", profile.employeeName);
-  const records = period.dailyRecords.filter(isOvertimeRecord).sort((a, b) => a.workDate - b.workDate);
+  const records = period.dailyRecords.filter((record) => isOvertimeRecord(record) && !isTasklessHoliday(record)).sort((a, b) => a.workDate - b.workDate);
   clearOtRows(sheet, 13, 25);
   records.forEach((record, index) => {
     const row = 13 + index;
@@ -293,7 +308,8 @@ export const generateTaskWorkbook = async (period) => {
   await templateWorkbook.xlsx.readFile(templatePath("tasks-template.xlsx"));
   const sourceSheet = templateWorkbook.getWorksheet("Tasks") || templateWorkbook.worksheets[0];
   const records = period.dailyRecords.filter((record) => {
-    if ((record.dayType === "REST_DAY" || record.dayType === "HOLIDAY") && !taskText(record).trim()) return false;
+    if (isTasklessHoliday(record)) return false;
+    if (record.dayType === "REST_DAY" && !hasTaskText(record)) return false;
     return record.activity || (record.tasks || []).length > 0 || record.accomplishmentType || record.accomplishmentStatus || record.hoursSpentMinutes || record.remarks;
   }).sort((a, b) => a.workDate - b.workDate);
   const { workbook, sheet } = createTaskSheet(sourceSheet, Math.max(records.length, 1));
