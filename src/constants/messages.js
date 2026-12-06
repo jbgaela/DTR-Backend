@@ -14,6 +14,7 @@ export const messages = Object.freeze({
   restDayLabel: "REST DAY",
   holidayLabel: "HOLIDAY",
   leaveLabel: "LEAVE",
+  absentLabel: "ABSENT",
   invalidHours: "Hour values must be zero or greater.",
   exportFailed: "The workbook could not be generated.",
   leaveNotFound: "Leave request was not found.",

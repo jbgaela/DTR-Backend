@@ -142,6 +142,8 @@ const populateDtrSheet = (sheet, period, profile) => {
   const totals = { regularHours: 0, regularOtHours: 0, nightDiffOtHours: 0, restDayHours: 0, restDayOtHours: 0, holidayHours: 0 };
   const blankRestDayRows = [];
   const blankHolidayRows = [];
+  const leaveRows = [];
+  const absentRows = [];
   listDates(period.startDate, period.endDate).forEach((date, index) => {
     const row = 7 + index;
     const key = dateText(date);
@@ -159,6 +161,13 @@ const populateDtrSheet = (sheet, period, profile) => {
     }
     const timeIn = timeText(record.clockInMinute);
     const hasNoTime = isBlankClock(record.clockInMinute) && isBlankClock(record.clockOutMinute);
+    if (record.dayType === "LEAVE" || record.dayType === "ABSENT") {
+      unmergeLabeledRows(sheet, row, row);
+      setValue(sheet, `C${row}`, record.dayType === "LEAVE" ? messages.leaveLabel : messages.absentLabel);
+      (record.dayType === "LEAVE" ? leaveRows : absentRows).push(row);
+      clearRowDetail(sheet, row);
+      return;
+    }
     if (isTasklessHoliday(record)) {
       unmergeLabeledRows(sheet, row, row);
       setValue(sheet, `C${row}`, messages.holidayLabel);
@@ -199,6 +208,8 @@ const populateDtrSheet = (sheet, period, profile) => {
   });
   mergeLabeledRuns(sheet, blankRestDayRows);
   mergeLabeledRuns(sheet, blankHolidayRows);
+  mergeLabeledRuns(sheet, leaveRows);
+  mergeLabeledRuns(sheet, absentRows);
   setValue(sheet, "G23", totals.regularHours || "");
   setValue(sheet, "I23", totals.regularOtHours || "");
   setValue(sheet, "J23", totals.nightDiffOtHours || "");

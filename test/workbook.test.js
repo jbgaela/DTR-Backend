@@ -82,6 +82,43 @@ test("exports a legacy worked holiday with hours and a missing time as worked de
   assert.equal(sheet.model.merges.includes("C7:P7"), false);
 });
 
+test("exports leave and absent days as labeled merged bands without clock-out, shift schedule, or hours", async () => {
+  const buffer = await generateDtrWorkbook({
+    startDate: new Date("2026-08-01T00:00:00.000Z"),
+    endDate: new Date("2026-08-07T00:00:00.000Z"),
+    dailyRecords: [
+      record("2026-08-01", "LEAVE", { clockInMinute: 480, clockOutMinute: 960, regularMinutes: 480 }),
+      record("2026-08-02", "LEAVE", { clockInMinute: 480, clockOutMinute: 960 }),
+      record("2026-08-03", "ABSENT", { clockInMinute: 480, clockOutMinute: 960 }),
+      record("2026-08-04", "ABSENT"),
+      record("2026-08-05", "WORKDAY", { clockInMinute: 420, clockOutMinute: 960, regularMinutes: 480 }),
+      record("2026-08-06", "LEAVE"),
+      record("2026-08-07", "ABSENT")
+    ]
+  }, profile);
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(buffer);
+  const sheet = workbook.getWorksheet("DTR");
+
+  assert.equal(sheet.getCell("C7").value, "LEAVE");
+  assert.equal(sheet.getCell("C9").value, "ABSENT");
+  assert.equal(sheet.getCell("C11").value, "07:00");
+  assert.equal(sheet.getCell("F11").value, "16:00");
+  assert.equal(sheet.getCell("N11").value, "7AM-4PM");
+  assert.equal(sheet.getCell("C12").value, "LEAVE");
+  assert.equal(sheet.getCell("C13").value, "ABSENT");
+  assert.equal(sheet.getCell("F7").value, "LEAVE");
+  assert.equal(sheet.getCell("N7").value, "LEAVE");
+  assert.equal(sheet.getCell("F9").value, "ABSENT");
+  assert.equal(sheet.getCell("N9").value, "ABSENT");
+  assert.equal(sheet.getCell("G23").value, 8);
+  assert.ok(sheet.model.merges.includes("C7:P8"));
+  assert.ok(sheet.model.merges.includes("C9:P10"));
+  assert.ok(sheet.model.merges.includes("C12:P12"));
+  assert.ok(sheet.model.merges.includes("C13:P13"));
+  assert.equal(sheet.model.merges.includes("C11:P11"), false);
+});
+
 test("task exports omit rest days without task text and keep remaining date blocks contiguous", async () => {
   const buffer = await generateTaskWorkbook({
     dailyRecords: [
