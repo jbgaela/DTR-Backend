@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { defaultApplication } from "./constants/application.js";
 
 const minute = z.number().int().min(0).max(1439).nullable();
 const date = z.string().regex(/^\d{2}\/\d{2}\/\d{4}$/);
@@ -37,6 +38,7 @@ export const dailyHoursPreviewSchema = z.object({
 
 export const dailyRecordSchema = z.object({
   ...dailyHoursFields,
+  application: z.string().trim().max(160).optional().transform((value) => value || defaultApplication),
   activity: z.string().max(160),
   accomplishmentType: z.string().max(80),
   accomplishmentStatus: z.string().max(80),

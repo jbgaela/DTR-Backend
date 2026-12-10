@@ -270,7 +270,8 @@ test("overtime activity export uses saved OT buckets, actual clock-out, and the 
         breakMinutes: 0,
         regularOtMinutes: 360,
         nightDiffOtMinutes: 123,
-        activity: "Credits & Collection System",
+        application: "Credits & Collection System",
+        activity: "API Development",
         remarks: "Validated overtime",
         tasks: [{ text: "Reworked matched UBC daily search." }, { text: "Added identifier tie-breaking." }]
       }),

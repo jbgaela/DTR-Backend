@@ -54,7 +54,7 @@ test("builds overtime rows from the saved OT buckets and keeps the actual clock-
   assert.equal(rows[0].employeeName, "Test Employee");
   assert.equal(rows[0].application, "Credits & Collection System");
   assert.equal(rows[0].taskDescription, "First task\nSecond task");
-  assert.equal(rows[0].startMinute, 960);
+  assert.equal(rows[0].startMinute, 1020);
   assert.equal(rows[0].endMinute, 7);
   assert.equal(rows[0].endsNextDay, true);
   assert.equal(rows[0].hours, 8);
@@ -120,7 +120,7 @@ test("keeps workday hours on the saved OT buckets when the clock window is longe
     ]
   }, profile);
 
-  assert.equal(row.startMinute, 960);
+  assert.equal(row.startMinute, 1020);
   assert.equal(row.endMinute, 60);
   assert.equal(row.hours, 8);
 });
@@ -142,17 +142,31 @@ test("excludes non-overtime, leave, absent, and taskless holiday records", () =>
   assert.equal(isOvertimeActivityRecord(period.dailyRecords[5]), true);
 });
 
-test("falls back to the project assignment when activity is blank and keeps sub-hour rows", () => {
+test("defaults the application when blank and keeps sub-hour rows", () => {
   const rows = overtimeActivityRows({
     dailyRecords: [
-      record("2026-09-21", { activity: "", regularOtMinutes: 30, tasks: [{ text: "Short task" }] }),
-      record("2026-09-22", { activity: "   ", regularOtMinutes: 60 })
+      record("2026-09-21", { application: "", regularOtMinutes: 30, tasks: [{ text: "Short task" }] }),
+      record("2026-09-22", { application: "   ", regularOtMinutes: 60 })
     ]
   }, profile);
 
-  assert.deepEqual(rows.map((row) => row.application), ["Fallback Application", "Fallback Application"]);
+  assert.deepEqual(rows.map((row) => row.application), ["Credits & Collection System", "Credits & Collection System"]);
   assert.deepEqual(rows.map((row) => row.hours), [0, 1]);
   assert.equal(overtimeTotalMinutes({ regularOtMinutes: 30 }), 30);
+});
+
+test("uses the saved application instead of the activity field", () => {
+  const [row] = overtimeActivityRows({
+    dailyRecords: [
+      record("2026-09-21", {
+        application: "Client Portal",
+        activity: "API Development",
+        regularOtMinutes: 60
+      })
+    ]
+  }, profile);
+
+  assert.equal(row.application, "Client Portal");
 });
 
 test("sorts by work date and truncates task text to the Excel cell limit", () => {

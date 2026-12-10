@@ -1,4 +1,5 @@
 import { formatDateOnly } from "../domain/date.js";
+import { defaultApplication } from "../constants/application.js";
 import { holidayNeedsReview, normalizeHolidayHours } from "../domain/dailyRecords.js";
 
 const plain = (value) => value?.toObject ? value.toObject() : value;
@@ -10,6 +11,7 @@ export const serializeDailyRecord = (record) => {
     ...normalizeHolidayHours(raw),
     id: record.id || record._id,
     workDate: formatDateOnly(record.workDate),
+    application: record.application || defaultApplication,
     holidayNeedsReview: holidayNeedsReview(raw),
     tasks: record.tasks?.map((task) => ({ id: task.id || task._id, position: task.position, text: task.text })) || []
   };

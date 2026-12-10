@@ -1,4 +1,5 @@
 import { payrollRules } from "../constants/payroll.js";
+import { defaultApplication } from "../constants/application.js";
 import { isOvertimeRecord } from "./calculations.js";
 import { isTasklessHoliday, taskText } from "./dailyRecords.js";
 
@@ -40,9 +41,11 @@ export const isOvertimeActivityRecord = (record) => Boolean(record)
   && isOvertimeRecord(record)
   && !isTasklessHoliday(record);
 
-export const overtimeStartMinute = (record) => record.dayType === "WORKDAY"
-  ? payrollRules.standardShiftEndMinute
-  : record.clockInMinute;
+export const overtimeStartMinute = (record) => {
+  if (record?.dayType !== "WORKDAY") return record?.clockInMinute;
+  if (typeof record?.clockInMinute !== "number") return payrollRules.standardShiftEndMinute;
+  return record.clockInMinute + payrollRules.standardRegularMinutes + Math.max(0, Number(record.breakMinutes || 0));
+};
 
 export const overtimeEndsNextDay = (record) => {
   if (record?.endsNextDay) return true;
@@ -53,14 +56,13 @@ export const overtimeEndsNextDay = (record) => {
 
 export const overtimeActivityRows = (period, profile) => {
   const employeeName = textValue(profile?.employeeName).trim();
-  const projectAssignment = textValue(profile?.projectAssignment).trim();
   return (period?.dailyRecords || [])
     .filter(isOvertimeActivityRecord)
     .sort((left, right) => new Date(left.workDate).getTime() - new Date(right.workDate).getTime())
     .map((record) => ({
       workDate: record.workDate,
       employeeName,
-      application: (textValue(record.activity).trim() || projectAssignment),
+      application: textValue(record.application).trim() || defaultApplication,
       taskDescription: truncateExcelText(taskText(record)),
       startMinute: overtimeStartMinute(record),
       endMinute: record.clockOutMinute ?? null,

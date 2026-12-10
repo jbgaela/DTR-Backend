@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import { randomUUID } from "node:crypto";
+import { defaultApplication } from "./constants/application.js";
 import { backfillLegacyDailyRecords } from "./migrations/dailyRecords.js";
 
 const profileSchema = new mongoose.Schema({
@@ -13,7 +14,7 @@ const profileSchema = new mongoose.Schema({
 
 const taskSchema = new mongoose.Schema({ _id: { type: String, default: randomUUID }, position: Number, text: { type: String, default: "" } }, { _id: true, versionKey: false });
 const dailyFields = {
-  _id: { type: String, default: randomUUID }, workDate: Date, dayType: { type: String, default: "WORKDAY" }, clockInMinute: { type: Number, default: null }, clockOutMinute: { type: Number, default: null }, endsNextDay: { type: Boolean, default: false }, breakMinutes: { type: Number, default: 60 }, calculationMode: { type: String, default: "AUTO" }, regularMinutes: { type: Number, default: 0 }, nightDiffMinutes: { type: Number, default: 0 }, regularOtMinutes: { type: Number, default: 0 }, nightDiffOtMinutes: { type: Number, default: 0 }, restDayMinutes: { type: Number, default: 0 }, restDayOtMinutes: { type: Number, default: 0 }, holidayMinutes: { type: Number, default: 0 }, activity: { type: String, default: "" }, accomplishmentType: { type: String, default: "" }, accomplishmentStatus: { type: String, default: "" }, hoursSpentMinutes: { type: Number, default: 0 }, remarks: { type: String, default: "" }, tasks: { type: [taskSchema], default: [] }
+  _id: { type: String, default: randomUUID }, workDate: Date, dayType: { type: String, default: "WORKDAY" }, clockInMinute: { type: Number, default: null }, clockOutMinute: { type: Number, default: null }, endsNextDay: { type: Boolean, default: false }, breakMinutes: { type: Number, default: 60 }, calculationMode: { type: String, default: "AUTO" }, regularMinutes: { type: Number, default: 0 }, nightDiffMinutes: { type: Number, default: 0 }, regularOtMinutes: { type: Number, default: 0 }, nightDiffOtMinutes: { type: Number, default: 0 }, restDayMinutes: { type: Number, default: 0 }, restDayOtMinutes: { type: Number, default: 0 }, holidayMinutes: { type: Number, default: 0 }, application: { type: String, default: defaultApplication }, activity: { type: String, default: "" }, accomplishmentType: { type: String, default: "" }, accomplishmentStatus: { type: String, default: "" }, hoursSpentMinutes: { type: Number, default: 0 }, remarks: { type: String, default: "" }, tasks: { type: [taskSchema], default: [] }
 };
 const dailySchema = new mongoose.Schema(dailyFields, { _id: true, versionKey: false });
 const leaveSchema = new mongoose.Schema({ _id: { type: String, default: randomUUID }, dateFiled: Date, leaveType: String, fromDate: Date, toDate: Date, numberOfDays: Number, reason: { type: String, default: "" } }, { _id: true, versionKey: false });

@@ -1,7 +1,7 @@
 import { formatDateOnly } from "../domain/date.js";
 import { payrollRules } from "../constants/payroll.js";
 import { hasClockValue, hasStoredHours, hasTaskText, isBlankClock, zeroHourBuckets } from "../domain/dailyRecords.js";
-import { holidayTasksRequiredError, holidayTimesRequiredError, holidayWorkdayConfirmationRequiredError, invalidPeriodError, regularHoursMinimumError } from "../errors.js";
+import { holidayTasksRequiredError, holidayTimesRequiredError, holidayWorkdayConfirmationRequiredError, invalidPeriodError, regularHoursMinimumError, workdayTimesRequiredError } from "../errors.js";
 import { serializeDailyRecord } from "../models/serializers.js";
 
 export const createDailyRecordService = ({ periodService, profileModel, dailyRecordModel, calculator, holidayService, enforcementMode = "warn" }) => ({
@@ -15,6 +15,12 @@ export const createDailyRecordService = ({ periodService, profileModel, dailyRec
     if (workDate < period.startDate || workDate > period.endDate) throw invalidPeriodError();
     const { override: _override, tasks, holidayAcknowledgement, ...recordData } = data;
     const profile = await profileModel.ensure();
+    if (data.dayType === "WORKDAY" && (isBlankClock(data.clockInMinute) || isBlankClock(data.clockOutMinute))) {
+      throw workdayTimesRequiredError({
+        clockInMissing: isBlankClock(data.clockInMinute),
+        clockOutMissing: isBlankClock(data.clockOutMinute)
+      });
+    }
     const hours = calculator(data, profile);
     if (data.dayType === "WORKDAY" && data.clockInMinute !== null && data.clockOutMinute !== null && hours.regularMinutes < payrollRules.standardRegularMinutes) throw regularHoursMinimumError();
     const holiday = data.dayType === "WORKDAY" ? holidayService?.findHoliday(workDate) : null;

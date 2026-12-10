@@ -85,3 +85,7 @@ test("a non-holiday never needs holiday review and keeps its hours", () => {
   assert.equal(serialized.regularMinutes, 480);
   assert.equal(serialized.holidayNeedsReview, false);
 });
+
+test("defaults the application for legacy records without one", () => {
+  assert.equal(serializeDailyRecord(record()).application, "Credits & Collection System");
+});

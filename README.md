@@ -33,11 +33,11 @@ Workbook generation lives in `src/export/workbook.js`:
 - `populateOtSheet` writes overtime rows.
 - `populateLeaveSheet` writes the leave form.
 - `generateTaskWorkbook` writes the accomplishments workbook.
-- `generateOvertimeActivityWorkbook` writes the standalone Overtime Activity workbook from saved OT buckets, the actual clock-out, application/activity, task lines, and remarks.
+- `generateOvertimeActivityWorkbook` writes the standalone Overtime Activity workbook from saved OT buckets for workdays and the full clock-in/out window for rest days, with the actual clock-out, saved application, task lines, and remarks.
 
 The DTR template is `templates/dtr-template.xlsx`; the overtime activity template is `templates/overtime-activity-template.xlsx`. Day-type labels are in `src/constants/messages.js`.
 
-The standalone workbook is served by `GET /api/periods/:id/export/overtime`. Workday `Time Spent` values come from the saved OT buckets; rest-day values use the full clock-in/out window, so a saved break does not reduce a rest-day OT row below its window. The saved clock-out remains the `End Time`.
+The standalone workbook is served by `GET /api/periods/:id/export/overtime`. Workday `Time Spent` values come from the saved OT buckets, and their `Start Time` is the saved clock-in plus the 8-hour regular threshold and saved break; rest-day values use the full clock-in/out window. The saved clock-out remains the `End Time`. The `Application` column comes from the daily entry’s `application` field, which defaults to `Credits & Collection System`; legacy or blank values fall back to that default.
 
 Current DTR day-type behavior:
 

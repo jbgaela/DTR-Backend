@@ -5,6 +5,7 @@ import { createHolidayService } from "../src/services/holidayService.js";
 
 const holidayService = createHolidayService();
 const workDate = new Date("2026-11-01T00:00:00.000Z");
+const regularWorkDate = new Date("2026-11-02T00:00:00.000Z");
 const period = {
   startDate: new Date("2026-11-01T00:00:00.000Z"),
   endDate: new Date("2026-11-15T00:00:00.000Z"),
@@ -53,7 +54,11 @@ const service = ({ calculator = () => zeroHours } = {}) => createDailyRecordServ
 
 test("requires a date and calendar-version acknowledgement for a holiday workday", async () => {
   await assert.rejects(
-    () => service().save({ periodId: "synthetic", workDate, data }),
+    () => service({ calculator: () => ({ ...zeroHours, regularMinutes: 480 }) }).save({
+      periodId: "synthetic",
+      workDate,
+      data: { ...data, clockInMinute: 420, clockOutMinute: 960 }
+    }),
     (error) => {
       assert.equal(error.code, "HOLIDAY_WORKDAY_CONFIRMATION_REQUIRED");
       assert.equal(error.status, 409);
@@ -65,17 +70,48 @@ test("requires a date and calendar-version acknowledgement for a holiday workday
 });
 
 test("accepts a holiday workday only with a matching acknowledgement", async () => {
-  const saved = await service().save({
+  const saved = await service({ calculator: () => ({ ...zeroHours, regularMinutes: 480 }) }).save({
     periodId: "synthetic",
     workDate,
     data: {
       ...data,
+      clockInMinute: 420,
+      clockOutMinute: 960,
       holidayAcknowledgement: { date: "11/01/2026", calendarVersion: period.holidayCalendar.version }
     }
   });
 
   assert.equal(saved.dayType, "WORKDAY");
   assert.equal(saved.workDate, "11/01/2026");
+});
+
+test("rejects a workday with no time in or time out", async () => {
+  await assert.rejects(
+    () => service({ calculator: () => ({ ...zeroHours, regularMinutes: 480 }) }).save({ periodId: "synthetic", workDate: regularWorkDate, data }),
+    (error) => {
+      assert.equal(error.code, "WORKDAY_TIMES_REQUIRED");
+      assert.equal(error.status, 400);
+      assert.ok(error.fields.clockInMinute);
+      assert.ok(error.fields.clockOutMinute);
+      return true;
+    }
+  );
+});
+
+test("rejects a workday with only a time in", async () => {
+  await assert.rejects(
+    () => service({ calculator: () => ({ ...zeroHours, regularMinutes: 480 }) }).save({
+      periodId: "synthetic",
+      workDate: regularWorkDate,
+      data: { ...data, clockInMinute: 420, clockOutMinute: null }
+    }),
+    (error) => {
+      assert.equal(error.code, "WORKDAY_TIMES_REQUIRED");
+      assert.equal(error.fields.clockInMinute, undefined);
+      assert.ok(error.fields.clockOutMinute);
+      return true;
+    }
+  );
 });
 
 test("rejects a taskless holiday with clock times", async () => {
