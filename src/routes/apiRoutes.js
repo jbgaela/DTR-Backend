@@ -22,5 +22,6 @@ export const createApiRouter = ({ health, profile, period, dailyRecord, leave, e
   router.delete("/periods/:id/leave", asyncHandler(leave.remove));
   router.get("/periods/:id/export/dtr", asyncHandler(exportController.dtr));
   router.get("/periods/:id/export/accomplishments", asyncHandler(exportController.accomplishments));
+  router.get("/periods/:id/export/overtime", asyncHandler(exportController.overtime));
   return router;
 };

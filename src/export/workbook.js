@@ -7,11 +7,13 @@ import { payrollRules } from "../constants/payroll.js";
 import { formatDateOnly, formatPeriodLabel, listDates, parseDateOnly } from "../domain/date.js";
 import { isOvertimeRecord } from "../domain/calculations.js";
 import { hasStoredHours, hasTaskText, isBlankClock, isTasklessHoliday, isWorkedHoliday, taskText } from "../domain/dailyRecords.js";
+import { overtimeActivityRows, overtimeActivityTotalHours } from "../domain/overtime.js";
 
 const defaultTemplateDirectory = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../templates");
 const templatePath = (name) => path.resolve(process.env.TEMPLATE_DIR || defaultTemplateDirectory, name);
 const dateText = (date) => formatDateOnly(date);
 const timeText = (minutes) => isBlankClock(minutes) ? "" : `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+const timeFraction = (minute) => typeof minute === "number" ? (minute % 1440) / 1440 : "";
 const wholeHours = (minutes) => Math.floor(Number(minutes || 0) / 60);
 const hoursValue = (minutes) => {
   const hours = wholeHours(minutes);
@@ -333,9 +335,77 @@ export const generateTaskWorkbook = async (period) => {
   return workbook.xlsx.writeBuffer();
 };
 
+export const generateOvertimeActivityWorkbook = async (period, profile) => {
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.readFile(templatePath("overtime-activity-template.xlsx"));
+  const sheet = workbook.getWorksheet("Overtime Monitor") || workbook.worksheets[0];
+  const rows = overtimeActivityRows(period, profile);
+  const totalHours = overtimeActivityTotalHours(rows);
+  for (let rowNumber = 2; rowNumber <= 101; rowNumber += 1) {
+    for (let column = 1; column <= 8; column += 1) sheet.getCell(rowNumber, column).value = null;
+  }
+  rows.forEach((data, index) => {
+    const row = sheet.getRow(2 + index);
+    const dateCell = row.getCell(1);
+    dateCell.value = dateValue(data.workDate);
+    dateCell.numFmt = "mm/dd/yyyy";
+    dateCell.alignment = { horizontal: "center", vertical: "middle" };
+    const nameCell = row.getCell(2);
+    nameCell.value = data.employeeName;
+    nameCell.alignment = { horizontal: "center", vertical: "middle" };
+    const applicationCell = row.getCell(3);
+    applicationCell.value = data.application;
+    applicationCell.alignment = { horizontal: "left", vertical: "middle", wrapText: true };
+    const taskCell = row.getCell(4);
+    taskCell.value = data.taskDescription;
+    taskCell.alignment = { horizontal: "left", vertical: "top", wrapText: true };
+    const startCell = row.getCell(5);
+    startCell.value = timeFraction(data.startMinute);
+    startCell.numFmt = "h:mm AM/PM";
+    startCell.alignment = { horizontal: "center", vertical: "middle" };
+    const endCell = row.getCell(6);
+    endCell.value = timeFraction(data.endMinute);
+    endCell.numFmt = "h:mm AM/PM";
+    endCell.alignment = { horizontal: "center", vertical: "middle" };
+    const hoursCell = row.getCell(7);
+    hoursCell.value = data.hours > 0 ? data.hours : "";
+    hoursCell.numFmt = "0.00";
+    hoursCell.alignment = { horizontal: "center", vertical: "middle" };
+    const remarksCell = row.getCell(8);
+    remarksCell.value = data.remarks;
+    remarksCell.alignment = { horizontal: "left", vertical: "top", wrapText: true };
+    const lineCount = Math.max(1, String(data.taskDescription || "").split("\n").length, String(data.remarks || "").split("\n").length);
+    row.height = Math.min(409, Math.max(15, lineCount * 15));
+  });
+  const lastTableRow = Math.max(101, rows.length + 1);
+  const table = sheet.getTable("OTMonitoring");
+  if (table) {
+    table.model.tableRef = `A1:H${lastTableRow}`;
+    table.model.autoFilterRef = `A1:H${lastTableRow}`;
+    table.model.headerRow = true;
+    table.model.totalsRow = false;
+    (table.model.columns || []).forEach((column) => { column.filterButton = true; });
+    table.commit();
+  }
+  sheet.getCell("K2").value = { formula: `SUM(G2:G${lastTableRow})`, result: totalHours };
+  const note = sheet.getCell("J3");
+  note.value = "Validated DTR OT hours, not elapsed time.";
+  note.font = { ...note.font, size: 9, italic: true, color: { argb: "FF665E52" } };
+  note.alignment = { horizontal: "left", vertical: "middle" };
+  workbook.calcProperties.fullCalcOnLoad = true;
+  resetSheetView(sheet);
+  fitSheetToPage(sheet);
+  ensureWorkbookTheme(workbook);
+  return workbook.xlsx.writeBuffer();
+};
+
 export const templateExists = async () => {
   try {
-    await Promise.all([fs.access(templatePath("dtr-template.xlsx")), fs.access(templatePath("tasks-template.xlsx"))]);
+    await Promise.all([
+      fs.access(templatePath("dtr-template.xlsx")),
+      fs.access(templatePath("tasks-template.xlsx")),
+      fs.access(templatePath("overtime-activity-template.xlsx"))
+    ]);
     return true;
   } catch {
     return false;

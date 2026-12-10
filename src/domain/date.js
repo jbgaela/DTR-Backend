@@ -31,6 +31,18 @@ export const formatPeriodLabel = (start, end) => {
     : `${longDate(startDate)} - ${longDate(endDate)}`;
 };
 
+export const formatPeriodShortLabel = (start, end) => {
+  const startDate = start instanceof Date ? start : parseDateOnly(start);
+  const endDate = end instanceof Date ? end : parseDateOnly(end);
+  const month = (date) => new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "long" }).format(date);
+  const day = (date) => date.getUTCDate();
+  const sameYear = startDate.getUTCFullYear() === endDate.getUTCFullYear();
+  const sameMonth = sameYear && startDate.getUTCMonth() === endDate.getUTCMonth();
+  if (sameMonth) return `${month(startDate)} ${day(startDate)} - ${day(endDate)}`;
+  if (sameYear) return `${month(startDate)} ${day(startDate)} - ${month(endDate)} ${day(endDate)}`;
+  return `${month(startDate)} ${day(startDate)}, ${startDate.getUTCFullYear()} - ${month(endDate)} ${day(endDate)}, ${endDate.getUTCFullYear()}`;
+};
+
 export const formatFilenameDate = (value) => formatDateOnly(value).replaceAll("/", "-");
 
 export const todayInTimezone = (timezone, value = new Date()) => new Intl.DateTimeFormat("en-US", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit" }).format(value);

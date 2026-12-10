@@ -33,8 +33,11 @@ Workbook generation lives in `src/export/workbook.js`:
 - `populateOtSheet` writes overtime rows.
 - `populateLeaveSheet` writes the leave form.
 - `generateTaskWorkbook` writes the accomplishments workbook.
+- `generateOvertimeActivityWorkbook` writes the standalone Overtime Activity workbook from saved OT buckets, the actual clock-out, application/activity, task lines, and remarks.
 
-The DTR template is `templates/dtr-template.xlsx`. Day-type labels are in `src/constants/messages.js`.
+The DTR template is `templates/dtr-template.xlsx`; the overtime activity template is `templates/overtime-activity-template.xlsx`. Day-type labels are in `src/constants/messages.js`.
+
+The standalone workbook is served by `GET /api/periods/:id/export/overtime`. Its `Time Spent` values come from the saved OT buckets, not from elapsed clock time; the saved clock-out remains the `End Time`.
 
 Current DTR day-type behavior:
 

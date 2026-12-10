@@ -1,0 +1,57 @@
+import { payrollRules } from "../constants/payroll.js";
+import { isOvertimeRecord } from "./calculations.js";
+import { isTasklessHoliday, taskText } from "./dailyRecords.js";
+
+const excelCellLimit = 32767;
+const truncationSuffix = "\n...[truncated]";
+
+const textValue = (value) => typeof value === "string" ? value : "";
+
+const truncateExcelText = (value) => {
+  const text = textValue(value);
+  if (text.length <= excelCellLimit) return text;
+  return `${text.slice(0, excelCellLimit - truncationSuffix.length)}${truncationSuffix}`;
+};
+
+export const overtimeTotalMinutes = (record) => (
+  ["regularOtMinutes", "nightDiffOtMinutes", "restDayMinutes", "restDayOtMinutes"]
+    .reduce((total, key) => total + Math.max(0, Number(record?.[key] || 0)), 0)
+);
+
+export const overtimeActivityHours = (record) => Math.floor(overtimeTotalMinutes(record) / 60);
+
+export const isOvertimeActivityRecord = (record) => Boolean(record)
+  && isOvertimeRecord(record)
+  && !isTasklessHoliday(record);
+
+export const overtimeStartMinute = (record) => record.dayType === "WORKDAY"
+  ? payrollRules.standardShiftEndMinute
+  : record.clockInMinute;
+
+export const overtimeEndsNextDay = (record) => {
+  if (record?.endsNextDay) return true;
+  const clockIn = record?.clockInMinute;
+  const clockOut = record?.clockOutMinute;
+  return typeof clockIn === "number" && typeof clockOut === "number" && clockOut < clockIn;
+};
+
+export const overtimeActivityRows = (period, profile) => {
+  const employeeName = textValue(profile?.employeeName).trim();
+  const projectAssignment = textValue(profile?.projectAssignment).trim();
+  return (period?.dailyRecords || [])
+    .filter(isOvertimeActivityRecord)
+    .sort((left, right) => new Date(left.workDate).getTime() - new Date(right.workDate).getTime())
+    .map((record) => ({
+      workDate: record.workDate,
+      employeeName,
+      application: (textValue(record.activity).trim() || projectAssignment),
+      taskDescription: truncateExcelText(taskText(record)),
+      startMinute: overtimeStartMinute(record),
+      endMinute: record.clockOutMinute ?? null,
+      endsNextDay: overtimeEndsNextDay(record),
+      hours: overtimeActivityHours(record),
+      remarks: truncateExcelText(record.remarks)
+    }));
+};
+
+export const overtimeActivityTotalHours = (rows) => rows.reduce((total, row) => total + row.hours, 0);

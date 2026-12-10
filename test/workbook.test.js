@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import ExcelJS from "exceljs";
-import { generateDtrWorkbook, generateTaskWorkbook } from "../src/export/workbook.js";
+import { generateDtrWorkbook, generateOvertimeActivityWorkbook, generateTaskWorkbook } from "../src/export/workbook.js";
 
 const profile = { employeeName: "Test Employee", employeeId: "E-1", projectAssignment: "Project", validatorName: "Validator" };
 const record = (workDate, dayType, values = {}) => ({
@@ -252,4 +252,102 @@ test("accomplishments export omits taskless holidays and keeps worked holidays w
 
   assert.deepEqual(exportedDates, ["2026-11-02"]);
   assert.equal(sheet.getCell("C3").value, "Completed a synthetic holiday task");
+});
+
+const excelMinuteOfDay = (value) => value instanceof Date
+  ? value.getUTCHours() * 60 + value.getUTCMinutes()
+  : Math.round(Number(value) * 1440);
+
+test("overtime activity export uses saved OT buckets, actual clock-out, and the company template", async () => {
+  const buffer = await generateOvertimeActivityWorkbook({
+    startDate: new Date("2026-09-16T00:00:00.000Z"),
+    endDate: new Date("2026-09-30T00:00:00.000Z"),
+    dailyRecords: [
+      record("2026-09-21", "WORKDAY", {
+        clockInMinute: 480,
+        clockOutMinute: 7,
+        endsNextDay: true,
+        breakMinutes: 0,
+        regularOtMinutes: 360,
+        nightDiffOtMinutes: 123,
+        activity: "Credits & Collection System",
+        remarks: "Validated overtime",
+        tasks: [{ text: "Reworked matched UBC daily search." }, { text: "Added identifier tie-breaking." }]
+      }),
+      record("2026-09-22", "REST_DAY", {
+        clockInMinute: 1200,
+        clockOutMinute: 7,
+        endsNextDay: true,
+        breakMinutes: 0,
+        restDayMinutes: 120,
+        nightDiffOtMinutes: 127,
+        activity: "Credits & Collection System",
+        tasks: [{ text: "Rest-day support." }]
+      }),
+      record("2026-09-23", "WORKDAY", { regularOtMinutes: 0, activity: "Not included" })
+    ]
+  }, { employeeName: "Test Employee", projectAssignment: "Fallback" });
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(buffer);
+  const sheet = workbook.getWorksheet("Overtime Monitor");
+
+  assert.equal(sheet.getCell("A2").value.toISOString().slice(0, 10), "2026-09-21");
+  assert.equal(sheet.getCell("B2").value, "Test Employee");
+  assert.equal(sheet.getCell("C2").value, "Credits & Collection System");
+  assert.equal(sheet.getCell("D2").value, "Reworked matched UBC daily search.\nAdded identifier tie-breaking.");
+  assert.equal(excelMinuteOfDay(sheet.getCell("E2").value), 960);
+  assert.equal(excelMinuteOfDay(sheet.getCell("F2").value), 7);
+  assert.equal(sheet.getCell("G2").value, 8);
+  assert.equal(sheet.getCell("H2").value, "Validated overtime");
+  assert.equal(excelMinuteOfDay(sheet.getCell("E3").value), 1200);
+  assert.equal(sheet.getCell("G3").value, 4);
+  assert.equal(sheet.getCell("A4").value, null);
+  assert.equal(sheet.getCell("K2").value.formula, "SUM(G2:G101)");
+  assert.equal(sheet.getCell("K2").value.result, 12);
+  assert.equal(sheet.getCell("J1").value, "Summary");
+  assert.equal(sheet.getCell("J2").value, "Total OT Hours");
+  assert.equal(sheet.getCell("J4").value, "Instructions:");
+  const table = sheet.getTable("OTMonitoring");
+  assert.equal(table.model.tableRef, "A1:H101");
+  assert.equal(table.model.headerRow, true);
+  assert.equal(table.model.totalsRow, false);
+  assert.ok(table.model.columns.every((column) => column.filterButton === true));
+});
+
+test("overtime activity export creates a blank template with a zero total", async () => {
+  const buffer = await generateOvertimeActivityWorkbook({
+    startDate: new Date("2026-09-16T00:00:00.000Z"),
+    endDate: new Date("2026-09-30T00:00:00.000Z"),
+    dailyRecords: []
+  }, { employeeName: "Test Employee", projectAssignment: "Project" });
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(buffer);
+  const sheet = workbook.getWorksheet("Overtime Monitor");
+
+  assert.equal(sheet.getCell("A2").value, null);
+  assert.equal(sheet.getCell("G2").value, null);
+  assert.equal(sheet.getCell("K2").value.formula, "SUM(G2:G101)");
+  assert.equal(sheet.getCell("K2").value.result ?? 0, 0);
+});
+
+test("overtime activity export expands the table and summary for more than 100 rows", async () => {
+  const records = Array.from({ length: 105 }, (_, index) => record(
+    new Date(Date.UTC(2026, 0, 1 + index)).toISOString().slice(0, 10),
+    "WORKDAY",
+    { regularOtMinutes: 60, activity: "Bulk application", tasks: [{ text: `Task ${index + 1}` }] }
+  ));
+  const buffer = await generateOvertimeActivityWorkbook({
+    startDate: new Date("2026-01-01T00:00:00.000Z"),
+    endDate: new Date("2026-04-30T00:00:00.000Z"),
+    dailyRecords: records
+  }, { employeeName: "Test Employee", projectAssignment: "Project" });
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(buffer);
+  const sheet = workbook.getWorksheet("Overtime Monitor");
+
+  assert.equal(sheet.getTable("OTMonitoring").model.tableRef, "A1:H106");
+  assert.equal(sheet.getCell("A106").value.toISOString().slice(0, 10), "2026-04-15");
+  assert.equal(sheet.getCell("G106").value, 1);
+  assert.equal(sheet.getCell("K2").value.formula, "SUM(G2:G106)");
+  assert.equal(sheet.getCell("K2").value.result, 105);
 });
