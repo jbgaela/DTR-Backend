@@ -85,6 +85,46 @@ test("uses the clock-in as the start for rest-day overtime", () => {
   assert.equal(row.hours, 4);
 });
 
+test("uses the full rest-day window when a saved break would reduce it", () => {
+  const [row] = overtimeActivityRows({
+    dailyRecords: [
+      record("2026-12-05", {
+        dayType: "REST_DAY",
+        clockInMinute: 1140,
+        clockOutMinute: 180,
+        endsNextDay: true,
+        breakMinutes: 60,
+        regularMinutes: 0,
+        restDayMinutes: 420,
+        tasks: [{ text: "Rest-day work" }]
+      })
+    ]
+  }, profile);
+
+  assert.equal(row.startMinute, 1140);
+  assert.equal(row.endMinute, 180);
+  assert.equal(row.hours, 8);
+});
+
+test("keeps workday hours on the saved OT buckets when the clock window is longer", () => {
+  const [row] = overtimeActivityRows({
+    dailyRecords: [
+      record("2026-12-07", {
+        clockInMinute: 480,
+        clockOutMinute: 60,
+        endsNextDay: true,
+        breakMinutes: 60,
+        regularOtMinutes: 480,
+        tasks: [{ text: "Workday overtime" }]
+      })
+    ]
+  }, profile);
+
+  assert.equal(row.startMinute, 960);
+  assert.equal(row.endMinute, 60);
+  assert.equal(row.hours, 8);
+});
+
 test("excludes non-overtime, leave, absent, and taskless holiday records", () => {
   const period = {
     dailyRecords: [

@@ -18,7 +18,23 @@ export const overtimeTotalMinutes = (record) => (
     .reduce((total, key) => total + Math.max(0, Number(record?.[key] || 0)), 0)
 );
 
-export const overtimeActivityHours = (record) => Math.floor(overtimeTotalMinutes(record) / 60);
+export const overtimeEndMinute = (record) => {
+  const clockOut = record?.clockOutMinute;
+  if (typeof clockOut !== "number") return null;
+  const clockIn = record?.clockInMinute;
+  return record?.endsNextDay || (typeof clockIn === "number" && clockOut < clockIn)
+    ? clockOut + 1440
+    : clockOut;
+};
+
+export const overtimeActivityHours = (record) => {
+  const savedHours = Math.floor(overtimeTotalMinutes(record) / 60);
+  if (record?.dayType !== "REST_DAY") return savedHours;
+  const start = overtimeStartMinute(record);
+  const end = overtimeEndMinute(record);
+  if (typeof start !== "number" || end === null) return savedHours;
+  return Math.max(savedHours, Math.floor(Math.max(0, end - start) / 60));
+};
 
 export const isOvertimeActivityRecord = (record) => Boolean(record)
   && isOvertimeRecord(record)

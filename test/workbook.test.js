@@ -314,6 +314,35 @@ test("overtime activity export uses saved OT buckets, actual clock-out, and the 
   assert.ok(table.model.columns.every((column) => column.filterButton === true));
 });
 
+test("overtime activity export uses the full rest-day window when a saved break would reduce it", async () => {
+  const buffer = await generateOvertimeActivityWorkbook({
+    startDate: new Date("2026-12-01T00:00:00.000Z"),
+    endDate: new Date("2026-12-15T00:00:00.000Z"),
+    dailyRecords: [
+      record("2026-12-05", "REST_DAY", {
+        clockInMinute: 1140,
+        clockOutMinute: 180,
+        endsNextDay: true,
+        breakMinutes: 60,
+        regularMinutes: 0,
+        restDayMinutes: 420,
+        activity: "API Development",
+        tasks: [{ text: "Design and create a database table for storing Bank Share email recipients." }]
+      })
+    ]
+  }, { employeeName: "Jean Benedict C. Gaela", projectAssignment: "API Development" });
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(buffer);
+  const sheet = workbook.getWorksheet("Overtime Monitor");
+
+  assert.equal(sheet.getCell("A2").value.toISOString().slice(0, 10), "2026-12-05");
+  assert.equal(excelMinuteOfDay(sheet.getCell("E2").value), 1140);
+  assert.equal(excelMinuteOfDay(sheet.getCell("F2").value), 180);
+  assert.equal(sheet.getCell("G2").value, 8);
+  assert.equal(sheet.getCell("K2").value.result, 8);
+  assert.equal(sheet.getCell("J3").value, null);
+});
+
 test("overtime activity export creates a blank template with a zero total", async () => {
   const buffer = await generateOvertimeActivityWorkbook({
     startDate: new Date("2026-09-16T00:00:00.000Z"),

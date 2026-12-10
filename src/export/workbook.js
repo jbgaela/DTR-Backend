@@ -388,10 +388,7 @@ export const generateOvertimeActivityWorkbook = async (period, profile) => {
     table.commit();
   }
   sheet.getCell("K2").value = { formula: `SUM(G2:G${lastTableRow})`, result: totalHours };
-  const note = sheet.getCell("J3");
-  note.value = "Validated DTR OT hours, not elapsed time.";
-  note.font = { ...note.font, size: 9, italic: true, color: { argb: "FF665E52" } };
-  note.alignment = { horizontal: "left", vertical: "middle" };
+  sheet.getCell("J3").value = null;
   workbook.calcProperties.fullCalcOnLoad = true;
   resetSheetView(sheet);
   fitSheetToPage(sheet);

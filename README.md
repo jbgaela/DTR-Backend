@@ -37,7 +37,7 @@ Workbook generation lives in `src/export/workbook.js`:
 
 The DTR template is `templates/dtr-template.xlsx`; the overtime activity template is `templates/overtime-activity-template.xlsx`. Day-type labels are in `src/constants/messages.js`.
 
-The standalone workbook is served by `GET /api/periods/:id/export/overtime`. Its `Time Spent` values come from the saved OT buckets, not from elapsed clock time; the saved clock-out remains the `End Time`.
+The standalone workbook is served by `GET /api/periods/:id/export/overtime`. Workday `Time Spent` values come from the saved OT buckets; rest-day values use the full clock-in/out window, so a saved break does not reduce a rest-day OT row below its window. The saved clock-out remains the `End Time`.
 
 Current DTR day-type behavior:
 
